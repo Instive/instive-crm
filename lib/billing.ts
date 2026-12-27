@@ -64,3 +64,14 @@ export function whatsappUrl(phone:string,text:string){
  const n=phone.replace(/\D/g,'');
  return n.length>=8&&n.length<=15?'https://wa.me/'+n+'?text='+encodeURIComponent(text):null;
 }
+
+/** Match the database's recurring generation rule without charging for
+ * a partial first month implicitly. An invoice can always be created
+ * manually for the initial partial period if the user agrees the amount. */
+export function billingMonthEligibility(client:BillingClient,month:string){
+ const issued=invoiceDates(month,client.billing_day,client.due_days).issued_on;
+ if(!client.active)return {eligible:false,reason:'Client paused',issued};
+ if(Number(client.monthly_retainer)<=0)return {eligible:false,reason:'Monthly retainer is zero',issued};
+ if(client.start_date>issued)return {eligible:false,reason:'Starts after the billing day ('+issued+'); create a first-month invoice manually or adjust the start date',issued};
+ return {eligible:true,reason:'Ready to bill',issued};
+}

@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {Plus,RefreshCw,Mail,MessageCircle,ExternalLink,Copy,Check,Clock,ReceiptText,PauseCircle} from 'lucide-react';
-import {type BillingClient,type BillingInvoice,type BillingClientDraft,currencies,newBillingClient,invoiceDates,monthStart,money,invoiceState,reminderDue,requestUrl,paymentReminder,safeCheckout,whatsappUrl} from '../lib/billing';
+import {type BillingClient,type BillingInvoice,type BillingClientDraft,currencies,newBillingClient,invoiceDates,monthStart,money,invoiceState,reminderDue,requestUrl,paymentReminder,safeCheckout,whatsappUrl,billingMonthEligibility} from '../lib/billing';
 
 type Mode='clients'|'payments';
 type Props={workspace:string;db:SupabaseClient;mode:Mode};
@@ -15,14 +15,20 @@ export default function BillingPanel({workspace,db,mode}:Props){
  const [clients,setClients]=useState<BillingClient[]>([]),[invoices,setInvoices]=useState<BillingInvoice[]>([]);
  const [loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [clientForm,setClientForm]=useState<BillingClientDraft|null>(null),[invoiceForm,setInvoiceForm]=useState<NewInvoice|null>(null);
- const [month,setMonth]=useState(currentMonth()),[filter,setFilter]=useState('All');
+ const [month,setMonth]=useState(currentMonth()),[filter,setFilter]=useState('All'),[invoiceMonth,setInvoiceMonth]=useState('All');
  const [editLink,setEditLink]=useState<string|null>(null),[linkValue,setLinkValue]=useState('');
  const day=today(),byId=useMemo(()=>new Map(clients.map(c=>[c.id,c])),[clients]);
  const open=clients.filter(c=>c.active);
  const outstanding=invoices.filter(i=>i.status==='unpaid');
  const overdue=outstanding.filter(i=>i.due_on<day);
  const reminderItems=outstanding.filter(i=>{const c=byId.get(i.client_id);return c&&reminderDue(i,c,day)}).sort((a,b)=>a.due_on.localeCompare(b.due_on));
- const filteredInvoices=invoices.filter(i=>filter==='All'||(filter==='Overdue'?i.status==='unpaid'&&i.due_on<day:i.status===filter.toLowerCase())).sort((a,b)=>b.period_month.localeCompare(a.period_month)||a.due_on.localeCompare(b.due_on));
+ const filteredInvoices=invoices.filter(i=>(invoiceMonth==='All'||i.period_month.slice(0,7)===invoiceMonth)&&(filter==='All'||(filter==='Overdue'?i.status==='unpaid'&&i.due_on<day:i.status===filter.toLowerCase()))).sort((a,b)=>b.period_month.localeCompare(a.period_month)||a.due_on.localeCompare(b.due_on));
+ const monthExisting=invoices.filter(i=>i.period_month.slice(0,7)===month);
+ const monthExistingIds=new Set(monthExisting.map(i=>i.client_id));
+ const monthCheck=clients.map(c=>({client:c,...billingMonthEligibility(c,month)}));
+ const monthReady=monthCheck.filter(x=>x.eligible&&!monthExistingIds.has(x.client.id));
+ const monthSkipped=monthCheck.filter(x=>!x.eligible);
+ const monthAlready=monthCheck.filter(x=>monthExistingIds.has(x.client.id));
  const formatAmounts=(rows:BillingInvoice[])=>{const sums=new Map<string,number>();for(const r of rows)sums.set(r.currency,(sums.get(r.currency)||0)+Number(r.amount));return [...sums].sort(([a],[b])=>a.localeCompare(b)).map(([currency,amount])=>money(amount,currency)).join(' · ')||'—'};
  async function reload(){
   const [c,i]=await Promise.all([
@@ -76,9 +82,14 @@ export default function BillingPanel({workspace,db,mode}:Props){
   });
  }
  async function generateMonthly(){await act(async()=>{
-  const r=await db.rpc('generate_retainer_invoices',{p_workspace:workspace,p_period:monthStart(month)});
-  if(r.error)throw r.error;const n=(r.data||[]).length;
-  return n?n+' monthly invoice'+(n===1?'':'s')+' generated. Existing invoices preserved.':'No new invoices. Check active clients and this billing month.';
+  const period=monthStart(month);
+  const r=await db.rpc('generate_retainer_invoices',{p_workspace:workspace,p_period:period});
+  if(r.error)throw r.error;
+  const n=(r.data||[]).length;
+  setInvoiceMonth(month);setFilter('All');
+  if(n)return n+' invoice'+(n===1?'':'s')+' created for '+month+'. Showing that month below.';
+  const already=monthAlready.length,skipped=monthSkipped.length;
+  return 'No NEW invoice created for '+month+'. '+already+' client'+(already===1?' already has':'s already have')+' an invoice; '+skipped+' client'+(skipped===1?' is':'s are')+' not eligible. See the reasons below.';
  })}
  async function changeStatus(i:BillingInvoice,status:'paid'|'unpaid'|'void'){
   if(status==='void'&&!window.confirm('Void '+i.invoice_number+'? This keeps an audit record but disables its payment request.'))return;
@@ -160,13 +171,15 @@ export default function BillingPanel({workspace,db,mode}:Props){
     </article>)}
     {!clients.length&&<div className="panel pad">No billing clients yet. Add the first client to set a monthly retainer.</div>}
    </div>:<>
-    <div className="panel billing-toolbar"><label className="field"><span>Billing month</span><input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label><button className="secondary" disabled={busy||!open.length} onClick={()=>void generateMonthly()}><ReceiptText size={16}/>Generate monthly invoices</button><small>Only active clients; existing months are not duplicated.</small></div>
+    <div className="panel billing-toolbar"><label className="field"><span>Billing month</span><input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label><button className="secondary" disabled={busy||!open.length} onClick={()=>void generateMonthly()}><ReceiptText size={16}/>Generate monthly invoices</button><small>{monthReady.length} ready · {monthAlready.length} already invoiced · {monthSkipped.length} ineligible. No duplicates.</small></div>
+    {monthSkipped.length>0&&<div className="panel billing-month-info"><strong>Why some clients are skipped for {month}</strong>{monthSkipped.map(x=><p key={x.client.id}><b>{x.client.name}</b>: {x.reason}.</p>)}</div>}
+    {monthExisting.length>0&&<div className="panel billing-month-info billing-month-existing"><strong>{monthExisting.length} invoice{monthExisting.length===1?'':'s'} already exist for {month}</strong><button className="secondary" onClick={()=>{setInvoiceMonth(month);setFilter('All')}}>Show {month} invoices</button></div>}
     {reminderItems.length>0&&<section className="panel billing-reminders"><h2><Clock size={17}/> Payment reminders</h2><p>Open the client's message, send it manually, then record it.</p>
      {reminderItems.slice(0,8).map(i=>{const c=byId.get(i.client_id)!;return <div className="billing-reminder-row" key={i.id}><div><strong>{c.name} · {money(Number(i.amount),i.currency)}</strong><small>Due {i.due_on} · {invoiceState(i,day)}</small></div><div className="actions"><button className="secondary" disabled={busy||!i.share_enabled} onClick={()=>compose(i,c)}>{c.reminder_channel==='whatsapp'?<MessageCircle size={15}/>:<Mail size={15}/>}Prepare {c.reminder_channel==='whatsapp'?'WhatsApp':'email'}</button><button className="secondary" disabled={busy} onClick={()=>void markReminder(i)}><Check size={15}/>Mark sent</button></div></div>})}
      {reminderItems.length>8&&<p>{reminderItems.length-8} more reminders in the invoice list.</p>}
     </section>}
     <div className="panel billing-invoices">
-     <div className="billing-list-head"><h2>Invoices <span className="count">{filteredInvoices.length}</span></h2><label className="field"><span>Status</span><select value={filter} onChange={e=>setFilter(e.target.value)}>{['All','Unpaid','Overdue','Paid','Void'].map(s=><option key={s}>{s}</option>)}</select></label></div>
+     <div className="billing-list-head"><h2>Invoices <span className="count">{filteredInvoices.length}</span></h2><div className="actions"><label className="field"><span>Month</span><select value={invoiceMonth} onChange={e=>setInvoiceMonth(e.target.value)}><option value="All">All months</option>{Array.from(new Set([month,...invoices.map(i=>i.period_month.slice(0,7))])).sort().reverse().map(m=><option key={m} value={m}>{m}</option>)}</select></label><label className="field"><span>Status</span><select value={filter} onChange={e=>setFilter(e.target.value)}>{['All','Unpaid','Overdue','Paid','Void'].map(s=><option key={s}>{s}</option>)}</select></label></div></div>
      <div className="tablewrap"><table><thead><tr><th>Invoice</th><th>Client</th><th>Amount</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead><tbody>
       {filteredInvoices.map(i=>{const c=byId.get(i.client_id),state=invoiceState(i,day);return <tr key={i.id}>
        <td><strong>{i.invoice_number}</strong><small>{i.description}</small></td>
