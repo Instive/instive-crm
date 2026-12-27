@@ -72,7 +72,7 @@ export default function BillingPanel({workspace,db,mode}:Props){
   const c=client||open[0];if(!c){setError('Add an active client first.');return}
   const type=c.billing_type,dates=invoiceDates(month,c.billing_day,c.due_days);
   const start=type==='one_time'?c.start_date:monthStart(month);
-  const end=type==='one_time'?(c.end_date||c.start_date):new Date(new Date(monthStart(month)+'T00:00:00Z').getFullYear(),new Date(monthStart(month)+'T00:00:00Z').getUTCMonth()+1,0).toISOString().slice(0,10);
+  const end=type==='one_time'?(c.end_date||c.start_date):new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),0)).toISOString().slice(0,10);
   const issued=type==='one_time'?day:dates.issued_on;
   const due=type==='one_time'?new Date(Date.parse(day+'T00:00:00Z')+c.due_days*86400000).toISOString().slice(0,10):dates.due_on;
   setInvoiceForm({client_id:c.id,month,invoice_type:type,amount:String(type==='one_time'?c.one_time_amount:c.monthly_retainer),currency:c.currency,
@@ -82,9 +82,11 @@ export default function BillingPanel({workspace,db,mode}:Props){
  function chooseInvoiceClient(id:string){
   const c=byId.get(id);if(!c)return;
   const type=c.billing_type,dates=invoiceDates(month,c.billing_day,c.due_days);
+  const due=new Date(Date.parse(day+'T00:00:00Z')+c.due_days*86400000).toISOString().slice(0,10);
+  const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),0)).toISOString().slice(0,10);
   setInvoiceForm(f=>f?{...f,client_id:id,invoice_type:type,amount:String(type==='one_time'?c.one_time_amount:c.monthly_retainer),currency:c.currency,
-   payment_url:c.default_payment_url,service_start:c.start_date,service_end:c.end_date||c.start_date,
-   issued_on:type==='one_time'?day:dates.issued_on,due_on:type==='one_time'?day:dates.due_on,
+   payment_url:c.default_payment_url,service_start:type==='one_time'?c.start_date:monthStart(month),service_end:type==='one_time'?(c.end_date||c.start_date):end,
+   issued_on:type==='one_time'?day:dates.issued_on,due_on:type==='one_time'?due:dates.due_on,
    description:type==='one_time'?'One-time service payment':'Monthly retainer · '+month}:null);
  }
  function chooseInvoiceType(type:'monthly'|'one_time'){
@@ -201,7 +203,7 @@ export default function BillingPanel({workspace,db,mode}:Props){
     </article>)}
     {!clients.length&&<div className="panel pad">No billing clients yet. Add the first client to set a monthly retainer.</div>}
    </div>:<>
-    <div className="panel billing-toolbar"><label className="field"><span>Billing month</span><input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label><button className="secondary" disabled={busy||!open.length} onClick={()=>void generateMonthly()}><ReceiptText size={16}/>Generate monthly invoices</button><small>{monthReady.length} ready · {monthAlready.length} already invoiced · {monthSkipped.length} ineligible. No duplicates.</small></div>
+    <div className="panel billing-toolbar"><label className="field"><span>Billing month</span><input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label><button className="secondary" disabled={busy||!open.some(c=>c.billing_type==='monthly')} onClick={()=>void generateMonthly()}><ReceiptText size={16}/>Generate monthly invoices</button><small>Monthly clients only · {monthReady.length} ready · {monthAlready.length} already invoiced · {monthSkipped.length} skipped. No duplicates.</small></div>
     {monthSkipped.length>0&&<div className="panel billing-month-info"><strong>Why some clients are skipped for {month}</strong>{monthSkipped.map(x=><p key={x.client.id}><b>{x.client.name}</b>: {x.reason}.</p>)}</div>}
     {monthExisting.length>0&&<div className="panel billing-month-info billing-month-existing"><strong>{monthExisting.length} invoice{monthExisting.length===1?'':'s'} already exist for {month}</strong><button className="secondary" onClick={()=>{setInvoiceMonth(month);setFilter('All')}}>Show {month} invoices</button></div>}
     {reminderItems.length>0&&<section className="panel billing-reminders"><h2><Clock size={17}/> Payment reminders</h2><p>Open the client's message, send it manually, then record it.</p>
@@ -260,7 +262,18 @@ export default function BillingPanel({workspace,db,mode}:Props){
     <label className="field"><span>Client</span><select value={invoiceForm.client_id} onChange={e=>chooseInvoiceClient(e.target.value)}>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     <div className="formgrid">
      <label className="field"><span>Invoice type</span><select value={invoiceForm.invoice_type} onChange={e=>chooseInvoiceType(e.target.value as 'monthly'|'one_time')}><option value="monthly">Monthly retainer</option><option value="one_time">One-time payment</option></select></label>
-     {input('Billing month',invoiceForm.month,v=>setInvoiceForm(f=>f?{...f,month:v}:null),'month')}
+     {input('Billing month',invoiceForm.month,v=>setInvoiceForm(f=>{
+      if(!f)return null;
+      if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(v))return {...f,month:v};
+      const c=byId.get(f.client_id),dates=c?invoiceDates(v,c.billing_day,c.due_days):null;
+      const end=new Date(Date.UTC(Number(v.slice(0,4)),Number(v.slice(5,7)),0)).toISOString().slice(0,10);
+      return {...f,month:v,
+        ...(f.invoice_type==='monthly'&&dates?{
+          issued_on:dates.issued_on,due_on:dates.due_on,service_start:monthStart(v),service_end:end,
+          description:'Monthly retainer · '+v
+        }:{}),
+      };
+    }):'month')}
      {input('Amount',invoiceForm.amount,v=>setInvoiceForm(f=>f?{...f,amount:v}:null),'number')}
      <label className="field"><span>Currency</span><select value={invoiceForm.currency} onChange={e=>setInvoiceForm(f=>f?{...f,currency:e.target.value}:null)}>{currencies.map(c=><option key={c}>{c}</option>)}</select></label>
      {input('Service from',invoiceForm.service_start,v=>setInvoiceForm(f=>f?{...f,service_start:v}:null),'date')}
