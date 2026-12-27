@@ -5,7 +5,7 @@ import {money,safeCheckout} from '../../../lib/billing';
 
 export const dynamic='force-dynamic';
 export const metadata:Metadata={title:'Payment request · Instive AI',robots:{index:false,follow:false},description:'Secure invoice summary and externally hosted payment link.'};
-type PublicInvoice={invoice_number:string;client_name:string;period_month:string;issued_on:string;due_on:string;amount:number;currency:string;description:string;status:string;payment_url:string};
+type PublicInvoice={invoice_number:string;client_name:string;period_month:string;issued_on:string;due_on:string;amount:number;currency:string;description:string;status:string;payment_url:string;invoice_type:'monthly'|'one_time';service_start:string|null;service_end:string|null};
 export default async function PaymentRequest({params}:{params:Promise<{token:string}>}){
  const {token}=await params;
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token))notFound();
@@ -26,7 +26,9 @@ export default async function PaymentRequest({params}:{params:Promise<{token:str
    <div><dt>Invoice</dt><dd>{record.invoice_number}</dd></div>
    <div><dt>Issued</dt><dd>{record.issued_on}</dd></div>
    <div><dt>Due</dt><dd>{record.due_on}</dd></div>
-   <div><dt>Billing month</dt><dd>{record.period_month.slice(0,7)}</dd></div>
+   <div><dt>Payment type</dt><dd>{record.invoice_type==='one_time'?'One-time payment':'Monthly retainer'}</dd></div>
+   {record.invoice_type==='monthly'&&<div><dt>Billing month</dt><dd>{record.period_month.slice(0,7)}</dd></div>}
+   {(record.service_start||record.service_end)&&<div><dt>Service period</dt><dd>{record.service_start||'—'} – {record.service_end||'—'}</dd></div>}
   </dl>
   {record.status==='paid'?<p className="payment-explainer">This invoice is marked as paid in Instive AI's records.</p>:
    checkout?<><a className="payment-pay-btn" href={checkout} target="_blank" rel="noopener noreferrer">Continue to secure checkout ↗</a><p className="payment-explainer">Payment is handled by the external provider. Instive AI never requests card details on this page.</p></>:
