@@ -184,7 +184,7 @@ export default function BillingPanel({workspace,db,mode}:Props){
       </tbody></table></div>
      {!filteredInvoices.length&&<div className="empty"><p>No invoices match this filter.</p></div>}
     </div>
-    <p className="billing-footnote">Payments are confirmed manually. Checkout is handled by your chosen provider; no money or card details pass through this CRM.</p>
+    <p className="billing-footnote">Payments are confirmed manually. Checkout uses your chosen provider. For GST/VAT-compliant tax invoices, use your accounting software.</p>
    </>}
   </>}
   {clientForm&&<div className="overlay modaloverlay" onClick={()=>setClientForm(null)}><section className="modal billing-modal" onClick={e=>e.stopPropagation()}><div className="drawerhead"><h2>{clientForm.id?'Edit billing client':'Add billing client'}</h2><button className="iconbtn" onClick={()=>setClientForm(null)}>×</button></div>
@@ -216,7 +216,7 @@ export default function BillingPanel({workspace,db,mode}:Props){
      <label className="field"><span>Currency</span><select value={invoiceForm.currency} onChange={e=>setInvoiceForm(f=>f?{...f,currency:e.target.value}:null)}>{currencies.map(c=><option key={c}>{c}</option>)}</select></label>
      {input('External checkout URL (optional)',invoiceForm.payment_url,v=>setInvoiceForm(f=>f?{...f,payment_url:v}:null),'url')}</div>
     {input('Description',invoiceForm.description,v=>setInvoiceForm(f=>f?{...f,description:v}:null))}
-    <small>{byId.get(invoiceForm.client_id)?'Issued '+invoiceDates(invoiceForm.month,byId.get(invoiceForm.client_id)!.billing_day,byId.get(invoiceForm.client_id)!.due_days).issued_on+' · Due '+invoiceDates(invoiceForm.month,byId.get(invoiceForm.client_id)!.billing_day,byId.get(invoiceForm.client_id)!.due_days).due_on:''}</small>
+    <small>{byId.get(invoiceForm.client_id)&&/^\d{4}-(0[1-9]|1[0-2])$/.test(invoiceForm.month)?'Issued '+invoiceDates(invoiceForm.month,byId.get(invoiceForm.client_id)!.billing_day,byId.get(invoiceForm.client_id)!.due_days).issued_on+' · Due '+invoiceDates(invoiceForm.month,byId.get(invoiceForm.client_id)!.billing_day,byId.get(invoiceForm.client_id)!.due_days).due_on:''}</small>
     <div className="actions"><button className="primary" disabled={busy}>Create invoice</button><button type="button" className="secondary" onClick={()=>setInvoiceForm(null)}>Cancel</button></div>
     {error&&<p className="billing-error">{error}</p>}
    </form></section></div>}

@@ -81,3 +81,18 @@ Every active outreach card has independent **Record message sent** and **Record 
 ### Scheduler-only personalized LinkedIn drafts
 
 The CRM does not call an AI model or expose any AI research API. The weekday Instive outreach planner (8:00 AM IST, Monday–Friday) researches prospects using allowed public sources and writes stage- and activity-bound personalized drafts directly into the existing Supabase `contacts.notes` fields. It researches scheduled tasks and maintains at least 15–20 additional eligible, unscheduled, prepared prospects whenever sufficient verified candidates exist. The CRM remains a read/write task tracker. **Assign More Outbounds** assigns only contacts whose existing research drafts are valid for the current CRM status and latest activity; it cannot produce an unresearched generic opener. Missing drafts display `Personalization required` and are handled by the weekday planner. Review the LinkedIn thread before manual sending. The scheduler never sends messages or connection requests.
+
+
+## Clients & Payments — lightweight retainer billing
+
+The CRM now includes separate Clients and Payments tabs.
+
+1. Add a billing client with contact email, monthly retainer, billing date (1–28), due-day offset, currency, active/inactive state, reminder channel (email/WhatsApp/off), and an optional external checkout link.
+2. In Payments, select the billing month and click Generate monthly invoices. This is idempotent and doesn't duplicate existing client/month invoices. Or create an invoice manually from a client card with an overridden amount/description.
+3. Copy or view each unique /pay/{random UUID} invoice request URL. The public page contains only a limited company/invoice summary. A real online checkout button appears ONLY when you paste a valid HTTPS provider checkout URL for that invoice (for example a checkout link generated inside Razorpay or Wise). The CRM DOES NOT create a charge, collect card data, or process settlement.
+4. Track unpaid, overdue and paid; mark payments received manually only after checking bank/provider records. Invoice links can be disabled. Void preserves the record but disables its public page.
+5. Reminders due are calculated from each client's configured reminder lead time; selecting Prepare email/WhatsApp opens the owner's messaging app with a ready message, while Mark sent records a reminder only after the user confirms actual sending. The CRM does not email or WhatsApp clients automatically.
+
+The Supabase migration is supabase/migrations/002_billing.sql and was applied to the connected Instive production project on December 27, 2026. Both billing tables use workspace membership RLS. The narrowly scoped public_payment_request function uses a random share token to return non-sensitive invoice fields without a login; it never returns workspace IDs, emails or internal notes. The URL can be revoked per invoice with Disable link. Do not publish private payment-request URLs in search engines. The public page has a noindex directive. This is payment-request tracking, NOT a replacement for legally compliant GST/VAT tax invoicing, card-processing compliance, or bookkeeping.
+
+Run npm test, npm run typecheck and npm run build before deploying. Test a dummy client and monthly period before onboarding real billing customers.
