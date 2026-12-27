@@ -76,3 +76,5 @@ main[data-page]{overflow-anchor:none}.toast-stack{position:fixed;top:78px;right:
 @media(max-width:700px){.billing-page .heading{align-items:stretch;flex-direction:column}.billing-page .heading>.actions{width:100%}.billing-page .heading>.actions button{flex:1}
 .billing-stats{gap:9px}.billing-stat{padding:14px}.billing-stat>strong{font-size:25px}.billing-reminder-row{flex-direction:column;align-items:stretch}.billing-reminder-row .actions button{flex:1 1 140px}
 .billing-list-head{flex-wrap:wrap}.billing-toolbar{align-items:stretch}.billing-toolbar .field{width:100%}.billing-toolbar button{width:100%}.payment-paper{padding:24px 20px}.payment-paper h1{font-size:34px}}
+
+.billing-month-info{padding:13px 19px;display:flex;flex-direction:column;gap:8px}.billing-month-info p{font-size:12px;line-height:1.5}.billing-month-existing{flex-direction:row;justify-content:space-between;align-items:center;flex-wrap:wrap}.billing-list-head>.actions{align-items:end}.billing-list-head>.actions .field{min-width:130px}@media(max-width:650px){.billing-list-head>.actions{width:100%}.billing-list-head>.actions .field{flex:1 1 120px;min-width:0}}
