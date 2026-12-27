@@ -273,7 +273,7 @@ export default function BillingPanel({workspace,db,mode}:Props){
           description:'Monthly retainer · '+v
         }:{}),
       };
-    }):'month')}
+    }),'month')}
      {input('Amount',invoiceForm.amount,v=>setInvoiceForm(f=>f?{...f,amount:v}:null),'number')}
      <label className="field"><span>Currency</span><select value={invoiceForm.currency} onChange={e=>setInvoiceForm(f=>f?{...f,currency:e.target.value}:null)}>{currencies.map(c=><option key={c}>{c}</option>)}</select></label>
      {input('Service from',invoiceForm.service_start,v=>setInvoiceForm(f=>f?{...f,service_start:v}:null),'date')}
