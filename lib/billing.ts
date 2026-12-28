@@ -1,5 +1,5 @@
 export type BillingClient={
- id:string;workspace_id:string;name:string;contact_name:string;billing_email:string;phone:string;
+ id:string;workspace_id:string;name:string;contact_name:string;billing_email:string;billing_address:string;phone:string;
  currency:string;monthly_retainer:number;one_time_amount:number;billing_type:'monthly'|'one_time';billing_day:number;due_days:number;start_date:string;end_date:string|null;
  active:boolean;reminder_channel:'email'|'whatsapp'|'none';remind_before_days:number;
  default_payment_url:string;notes:string;created_at:string;updated_at:string
@@ -7,13 +7,13 @@ export type BillingClient={
 export type BillingInvoice={
  id:string;workspace_id:string;client_id:string;period_month:string;invoice_number:string;
  issued_on:string;due_on:string;amount:number;currency:string;description:string;invoice_type:'monthly'|'one_time';service_start:string|null;service_end:string|null;
- status:'unpaid'|'paid'|'void';paid_on:string|null;payment_url:string;notes:string;
+ status:'unpaid'|'paid'|'void';paid_on:string|null;payment_url:string;notes:string;bill_to_name:string;bill_to_address:string;bill_to_email:string;
  last_reminder_on:string|null;reminder_count:number;share_token:string;share_enabled:boolean;created_at:string
 };
-export type BillingClientDraft=Pick<BillingClient,'name'|'contact_name'|'billing_email'|'phone'|'currency'|'monthly_retainer'|'one_time_amount'|'billing_type'|'billing_day'|'due_days'|'start_date'|'end_date'|'active'|'reminder_channel'|'remind_before_days'|'default_payment_url'|'notes'> & {id?:string};
+export type BillingClientDraft=Pick<BillingClient,'name'|'contact_name'|'billing_email'|'billing_address'|'phone'|'currency'|'monthly_retainer'|'one_time_amount'|'billing_type'|'billing_day'|'due_days'|'start_date'|'end_date'|'active'|'reminder_channel'|'remind_before_days'|'default_payment_url'|'notes'> & {id?:string};
 export const currencies=['USD','GBP','EUR','INR','AUD','AED','CAD','SGD'] as const;
 export const newBillingClient=():BillingClientDraft=>({
- name:'',contact_name:'',billing_email:'',phone:'',currency:'USD',monthly_retainer:0,one_time_amount:0,billing_type:'monthly',billing_day:1,due_days:7,
+ name:'',contact_name:'',billing_email:'',billing_address:'',phone:'',currency:'USD',monthly_retainer:0,one_time_amount:0,billing_type:'monthly',billing_day:1,due_days:7,
  start_date:new Date().toISOString().slice(0,10),end_date:null,active:true,reminder_channel:'email',remind_before_days:3,
  default_payment_url:'',notes:''
 });

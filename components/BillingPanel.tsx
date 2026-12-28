@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {Plus,RefreshCw,Mail,MessageCircle,ExternalLink,Copy,Check,Clock,ReceiptText,PauseCircle} from 'lucide-react';
+import {Plus,RefreshCw,Mail,MessageCircle,ExternalLink,Copy,Check,Clock,ReceiptText,PauseCircle,Download} from 'lucide-react';
 import {type BillingClient,type BillingInvoice,type BillingClientDraft,currencies,newBillingClient,invoiceDates,monthStart,money,invoiceState,reminderDue,requestUrl,paymentReminder,safeCheckout,whatsappUrl,billingMonthEligibility,validateServicePeriod,invoiceTypeLabel} from '../lib/billing';
 
 type Mode='clients'|'payments';
@@ -48,7 +48,7 @@ export default function BillingPanel({workspace,db,mode}:Props){
   catch(e){setError(clean(e))}
   finally{setBusy(false)}
  }
- function editClient(c:BillingClient){setClientForm({id:c.id,name:c.name,contact_name:c.contact_name,billing_email:c.billing_email,phone:c.phone,currency:c.currency,monthly_retainer:c.monthly_retainer,one_time_amount:c.one_time_amount,billing_type:c.billing_type,billing_day:c.billing_day,due_days:c.due_days,start_date:c.start_date,end_date:c.end_date,active:c.active,reminder_channel:c.reminder_channel,remind_before_days:c.remind_before_days,default_payment_url:c.default_payment_url,notes:c.notes})}
+ function editClient(c:BillingClient){setClientForm({id:c.id,name:c.name,contact_name:c.contact_name,billing_email:c.billing_email,billing_address:c.billing_address,phone:c.phone,currency:c.currency,monthly_retainer:c.monthly_retainer,one_time_amount:c.one_time_amount,billing_type:c.billing_type,billing_day:c.billing_day,due_days:c.due_days,start_date:c.start_date,end_date:c.end_date,active:c.active,reminder_channel:c.reminder_channel,remind_before_days:c.remind_before_days,default_payment_url:c.default_payment_url,notes:c.notes})}
  function setClient(key:keyof BillingClientDraft,value:string|number|boolean){setClientForm(f=>f?{...f,[key]:value}:null)}
  async function saveClient(){
   if(!clientForm)return;
@@ -61,7 +61,7 @@ export default function BillingPanel({workspace,db,mode}:Props){
    if(!Number.isInteger(Number(f.billing_day))||Number(f.billing_day)<1||Number(f.billing_day)>28)throw Error('Billing day must be between 1 and 28.');
    if(!/^\d{4}-\d{2}-\d{2}$/.test(f.start_date))throw Error('Enter a valid start date.');
    const {id,...data}=f;
-   const payload={...data,name:f.name.trim(),contact_name:f.contact_name.trim(),billing_email:f.billing_email.trim(),phone:f.phone.trim(),notes:f.notes.trim(),default_payment_url:validUrl(f.default_payment_url),monthly_retainer:Number(f.monthly_retainer),one_time_amount:Number(f.one_time_amount),end_date:f.end_date||null,billing_day:Number(f.billing_day),due_days:Number(f.due_days),remind_before_days:Number(f.remind_before_days)};
+   const payload={...data,name:f.name.trim(),contact_name:f.contact_name.trim(),billing_email:f.billing_email.trim(),billing_address:f.billing_address.trim(),phone:f.phone.trim(),notes:f.notes.trim(),default_payment_url:validUrl(f.default_payment_url),monthly_retainer:Number(f.monthly_retainer),one_time_amount:Number(f.one_time_amount),end_date:f.end_date||null,billing_day:Number(f.billing_day),due_days:Number(f.due_days),remind_before_days:Number(f.remind_before_days)};
    const query=id?db.from('billing_clients').update(payload).eq('workspace_id',workspace).eq('id',id):db.from('billing_clients').insert({...payload,workspace_id:workspace});
    const result=await query.select('id').single();if(result.error)throw result.error;
    setClientForm(null);return id?'Client updated.':'Client created.';
@@ -140,6 +140,25 @@ export default function BillingPanel({workspace,db,mode}:Props){
    return status==='paid'?'Payment recorded manually.':status==='void'?'Invoice voided.':'Payment status reversed.';
   });
  }
+ async function downloadInvoice(i:BillingInvoice){
+  if(busy)return;
+  const c=byId.get(i.client_id);
+  if(!c){setError('The billing client could not be found.');return}
+  setBusy(true);setError('');setNotice('');
+  try{
+   const {createInvoicePdf}=await import('../lib/invoice-pdf');
+   const bytes=await createInvoicePdf(i,c);
+   const copy=new Uint8Array(bytes.byteLength);copy.set(bytes);
+   const blob=new Blob([copy],{type:'application/pdf'});
+   const url=URL.createObjectURL(blob);
+   const anchor=document.createElement('a');anchor.href=url;
+   anchor.download=i.invoice_number.replace(/[^a-zA-Z0-9_-]/g,'_')+'.pdf';
+   document.body.appendChild(anchor);anchor.click();anchor.remove();
+   window.setTimeout(()=>URL.revokeObjectURL(url),15000);
+   setNotice('Invoice PDF prepared.');
+  }catch(err){setError(clean(err))}
+  finally{setBusy(false)}
+ }
  async function saveLink(i:BillingInvoice){await act(async()=>{
   const url=validUrl(linkValue);
   const r=await db.from('billing_invoices').update({payment_url:url}).eq('workspace_id',workspace).eq('id',i.id).eq('status','unpaid').select('id').maybeSingle();
@@ -217,7 +236,7 @@ export default function BillingPanel({workspace,db,mode}:Props){
        <td><strong>{i.invoice_number}</strong><small>{invoiceTypeLabel(i.invoice_type)} · {i.description}</small>{(i.service_start||i.service_end)&&<small>Service: {i.service_start||'—'} – {i.service_end||'—'}</small>}</td>
        <td>{c?.name||'Client removed'}</td><td><strong>{money(Number(i.amount),i.currency)}</strong></td><td>{i.due_on}</td>
        <td><span className={'billing-status '+(state==='Paid'?'status-paid':state==='Overdue'?'status-overdue':state==='Void'?'status-void':'status-unpaid')}>{state}</span></td>
-       <td><div className="billing-table-actions">
+       <td><div className="billing-table-actions"><button className="secondary" disabled={busy} onClick={()=>void downloadInvoice(i)}><Download size={14}/>Download PDF</button>
         {i.share_enabled&&<><a href={requestUrl(typeof window==='undefined'?'https://crm.instive.ai':window.location.origin,i.share_token)} target="_blank" rel="noopener noreferrer" className="secondary"><ExternalLink size={14}/>View request</a><button className="secondary" onClick={()=>void copyLink(i)}><Copy size={14}/>Copy link</button></>}
         {i.status==='unpaid'&&<><button className="secondary" onClick={()=>{setEditLink(i.id);setLinkValue(i.payment_url)}}>Checkout URL</button><button className="primary" disabled={busy} onClick={()=>void changeStatus(i,'paid')}><Check size={14}/>Mark paid</button></>}
         {i.status==='paid'&&<button className="secondary" disabled={busy} onClick={()=>void changeStatus(i,'unpaid')}>Undo paid</button>}
@@ -238,6 +257,7 @@ export default function BillingPanel({workspace,db,mode}:Props){
      {input('Client/company name',clientForm.name,v=>setClient('name',v))}
      {input('Contact name',clientForm.contact_name,v=>setClient('contact_name',v))}
      {input('Billing email',clientForm.billing_email,v=>setClient('billing_email',v),'email')}
+     <label className="field billing-address"><span>Billing address (shown on PDF invoice)</span><textarea rows={3} maxLength={600} placeholder="Street address, city, state, postal code, country" value={clientForm.billing_address} onChange={e=>setClient('billing_address',e.target.value)}/></label>
      {input('Phone / WhatsApp (country code)',clientForm.phone,v=>setClient('phone',v),'tel')}
      <label className="field"><span>Payment type</span><select value={clientForm.billing_type} onChange={e=>setClient('billing_type',e.target.value)}><option value="monthly">Monthly retainer</option><option value="one_time">One-time payment</option></select></label>
      {clientForm.billing_type==='monthly'
