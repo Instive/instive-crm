@@ -218,6 +218,7 @@ export default function BillingPanel({workspace,db,mode}:Props){
      <p>{c.billing_type==='monthly'?'Monthly · bills on day '+c.billing_day:'One-time · invoice when ready'} · Due in {c.due_days} days</p>
      <p>Reminders: {c.reminder_channel==='none'?'Off':c.reminder_channel==='email'?'Email':'WhatsApp'} · {c.remind_before_days} days before due</p>
      <p>Agreement: {c.start_date} – {c.end_date||'Ongoing'}</p>
+     {c.billing_address?.trim()?<p className="billing-client-address"><strong>Billing address:</strong> {c.billing_address}</p>:<button className="secondary billing-add-address" onClick={()=>editClient(c)}>+ Add billing address</button>}
      <div className="actions"><button className="secondary" onClick={()=>editClient(c)}>Edit</button><button className="secondary" onClick={()=>newInvoice(c)} disabled={busy}>Invoice</button><button className="secondary" onClick={()=>void toggleClient(c)} disabled={busy}>{c.active?'Pause':'Reactivate'}</button></div>
     </article>)}
     {!clients.length&&<div className="panel pad">No billing clients yet. Add the first client to set a monthly retainer.</div>}
@@ -257,7 +258,7 @@ export default function BillingPanel({workspace,db,mode}:Props){
      {input('Client/company name',clientForm.name,v=>setClient('name',v))}
      {input('Contact name',clientForm.contact_name,v=>setClient('contact_name',v))}
      {input('Billing email',clientForm.billing_email,v=>setClient('billing_email',v),'email')}
-     <label className="field billing-address"><span>Billing address (shown on PDF invoice)</span><textarea rows={3} maxLength={600} placeholder="Street address, city, state, postal code, country" value={clientForm.billing_address} onChange={e=>setClient('billing_address',e.target.value)}/></label>
+     <label className="field billing-address"><span>Billing address (optional · shown under Bill To on PDF)</span><textarea rows={3} maxLength={600} placeholder="Street, city, state, PIN/postal code, country" value={clientForm.billing_address} onChange={e=>setClient('billing_address',e.target.value)}/></label>
      {input('Phone / WhatsApp (country code)',clientForm.phone,v=>setClient('phone',v),'tel')}
      <label className="field"><span>Payment type</span><select value={clientForm.billing_type} onChange={e=>setClient('billing_type',e.target.value)}><option value="monthly">Monthly retainer</option><option value="one_time">One-time payment</option></select></label>
      {clientForm.billing_type==='monthly'

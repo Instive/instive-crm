@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PDFDocument} from 'pdf-lib';
-import {createInvoicePdf,invoicePdfText,invoiceMoney,ISSUER} from '../lib/invoice-pdf.ts';
+import {createInvoicePdf,invoicePdfText,invoiceMoney,ISSUER,billingAddressForPdf} from '../lib/invoice-pdf.ts';
 import type {BillingClient,BillingInvoice} from '../lib/billing.ts';
 const client:BillingClient={
  id:'client',workspace_id:'ws',name:'Quiet Space Studio',contact_name:'Nishtha',
@@ -39,4 +39,16 @@ test('typographic invoice strings and rupee signs are printable',()=>{
  assert.equal(invoicePdfText('₹10,000 — A “retainer”'),'INR 10,000 - A "retainer"');
  assert.equal(invoiceMoney(10000,'INR'),'INR 10,000.00');
  assert.ok(ISSUER.name.includes('Instive'));
+});
+
+test('saved invoice middle dot renders as a dash, never as a question mark',()=>{
+ assert.equal(invoicePdfText('Monthly retainer · 2026-12'),'Monthly retainer - 2026-12');
+ assert.equal(invoicePdfText('Monthly retainer • 2026-12'),'Monthly retainer - 2026-12');
+});
+test('missing billing address is omitted rather than replaced by placeholder text',async()=>{
+ const withoutAddress={...client,billing_address:''};
+ const withoutSnapshot={...invoice,bill_to_address:''};
+ assert.equal(billingAddressForPdf(withoutSnapshot,withoutAddress),'');
+ const bytes=await createInvoicePdf(withoutSnapshot,withoutAddress);
+ assert.ok(bytes.length>500);
 });

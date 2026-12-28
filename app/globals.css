@@ -78,3 +78,5 @@ main[data-page]{overflow-anchor:none}.toast-stack{position:fixed;top:78px;right:
 .billing-list-head{flex-wrap:wrap}.billing-toolbar{align-items:stretch}.billing-toolbar .field{width:100%}.billing-toolbar button{width:100%}.payment-paper{padding:24px 20px}.payment-paper h1{font-size:34px}}
 
 .billing-month-info{padding:13px 19px;display:flex;flex-direction:column;gap:8px}.billing-month-info p{font-size:12px;line-height:1.5}.billing-month-existing{flex-direction:row;justify-content:space-between;align-items:center;flex-wrap:wrap}.billing-list-head>.actions{align-items:end}.billing-list-head>.actions .field{min-width:130px}@media(max-width:650px){.billing-list-head>.actions{width:100%}.billing-list-head>.actions .field{flex:1 1 120px;min-width:0}}
+
+.billing-client-address{white-space:pre-line;overflow-wrap:anywhere;font-size:12px;line-height:1.5}.billing-client-address strong{font-weight:650}.billing-add-address{justify-self:start;font-size:12px;padding:6px 10px;max-width:max-content}.billing-address{grid-column:1/-1}.billing-address textarea{width:100%;min-height:75px;resize:vertical}
