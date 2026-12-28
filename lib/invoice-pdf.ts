@@ -18,7 +18,7 @@ export const ISSUER={
  * Replace currency and typographic characters rather than producing corrupted glyphs. */
 export function invoicePdfText(value:unknown){
  const str=String(value??'').replace(/\r\n?/g,'\n').replace(/₹/g,'INR ').replace(/€/g,'EUR ').replace(/£/g,'GBP ')
-  .replace(/[–—−]/g,'-').replace(/[·•∙]/g,' - ').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/\t/g,' ');
+  .replace(/[–—−]/g,'-').replace(/[ \t]*[·•∙][ \t]*/g,' - ').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/\t/g,' ');
  return str.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x0A\x20-\x7E]/g,'').trim();
 }
 export function invoiceMoney(amount:number,currency:string){
